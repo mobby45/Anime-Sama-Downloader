@@ -1,6 +1,10 @@
 import re
 import base64
 import requests
+from urllib.parse import urlparse
+
+from src.utils.network.tls_compat import apply as _apply_tls
+_apply_tls()
 
 def unpack_packer(p, a, c, k, e=None, d=None):
     def baseN(num, b):
@@ -21,6 +25,36 @@ def decode_vidzy_src(encoded_str, key_bytes):
         out[i] = raw[i] ^ key_bytes[i % len(key_bytes)]
     return out.decode('utf-8', errors='replace')
 
+
+def _decode_hidden_source(html, embed_url):
+    """Le vrai flux n'est pas dans le HTML en clair : la page ne laisse en clair qu'un lien
+    ".../troll/master.m3u8" (un clip de quelques secondes) et cache le vrai dans une chaine
+    chiffree que son JavaScript dechiffre. Cle = somme des caracteres du nom de domaine de la
+    page + une largeur mesuree par le navigateur sur un element CSS "calc(1in + Npx)"
+    (dont la valeur change a chaque chargement : on la lit dans la page, (96 + N) // 2)."""
+    host = urlparse(embed_url).hostname or ""
+    h = sum(ord(c) for c in host) & 255
+
+    candidats = []
+    # la forme principale : var E="...";function D(s){...calc(1in + Npx)...}
+    for m in re.finditer(r'var E="([A-Za-z0-9+/=]{40,})";function D\(s\)\{.*?calc\(1in \+ (\d+)px\)', html, re.S):
+        candidats.append((m.group(1), int(m.group(2))))
+    # la forme inline : (function(s){...calc(1in + Npx)...})("...")
+    for m in re.finditer(r'calc\(1in \+ (\d+)px\).*?\}\)\("([A-Za-z0-9+/=]{40,})"\)', html, re.S):
+        candidats.append((m.group(2), int(m.group(1))))
+
+    for chaine, largeur in candidats:
+        bc = (96 + largeur) // 2
+        try:
+            octets = base64.b64decode(chaine)[::-1]
+        except Exception:
+            continue
+        url = "".join(chr(b ^ ((0x3d + i * 89 + h + bc) & 255)) for i, b in enumerate(octets))
+        if re.match(r"^https?://", url) and "/troll/" not in url:
+            return url
+    return None
+
+
 def extract_vidzy_video_source(url, headers=None):
     req_headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -34,7 +68,13 @@ def extract_vidzy_video_source(url, headers=None):
         if res.status_code != 200:
             return None
 
+        # le vrai flux d'abord : le premier .m3u8 en clair est souvent le clip « troll »
+        hidden = _decode_hidden_source(res.text, url)
+        if hidden:
+            return hidden
+
         m3u8_matches = re.findall(r"['\"](https?://[^\s'\"]+\.m3u8[^\s'\"]*)['\"]", res.text)
+        m3u8_matches = [m for m in m3u8_matches if "/troll/" not in m]
         if m3u8_matches:
             return m3u8_matches[0]
 

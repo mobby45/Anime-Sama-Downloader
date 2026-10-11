@@ -18,7 +18,7 @@ class SourceDomains:
         "ansembed": ("AnsEmbed", ["ansembed.net"]),
         "voe": ("Voe", ["voe","teresapoliticallearn"]),
         "filemoon": ("Filemoon", ["bysesukior.com", "filemoon", "bysedikamoum.com"]),
-        "luluvdo": ("LuluStream", ["luluvdo.com", "lulustream.com", "lulu"]),
+        "luluvdo": ("LuluStream", ["luluvdo.com", "lulustream.com", "lulu", "vidhsareup.io"]),
         "vidzy": ("Vidzy", ["vidzy.live", "vidzy.org", "vidzy"]),
         "nakanime": ("Nakanime", ["nakanime.tv", "nakanime.fr", "nakanime"]),
         # VidHide player software (jwplayer + HLS/m3u8) - seen mirrored under
