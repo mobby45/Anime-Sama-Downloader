@@ -1,0 +1,1 @@
+py main.py --url "https://anime-sama.si/catalogue/hell-mode/saison1/vostfr/" --player "Vidmoly" --no-mal --latest --threads --fast --dest "E:\Streaming\Plex\Anime\Series"
